@@ -26,8 +26,13 @@ try {
     };
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS hrms_users (username text PRIMARY KEY, password_hash text NOT NULL)");
-    $pdo->prepare("INSERT INTO hrms_users (username, password_hash) VALUES (?, ?) ON CONFLICT DO NOTHING")
-        ->execute(['Abeda', password_hash('Abeda@123', PASSWORD_DEFAULT)]);
+    $seed = $pdo->prepare("INSERT INTO hrms_users (username, password_hash) VALUES (?, ?) ON CONFLICT DO NOTHING");
+    $seed->execute(['Abeda', password_hash('Abeda@123', PASSWORD_DEFAULT)]);
+    $seed->execute(['Admin', password_hash('Admin@123', PASSWORD_DEFAULT)]);
+    $seed->execute(['Tanvir', password_hash('Tanvir@123', PASSWORD_DEFAULT)]);
+
+    // one-time: rows used to be stored per user as "user::id"; make them shared (skip if a shared row already exists)
+    $pdo->exec("UPDATE hrms_requirements r SET id = split_part(r.id, '::', 2) WHERE r.id LIKE '%::%' AND NOT EXISTS (SELECT 1 FROM hrms_requirements x WHERE x.id = split_part(r.id, '::', 2))");
 
     $a = $_GET['a'] ?? '';
     $post = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -47,7 +52,6 @@ try {
     if ($a === 'me') { if (empty($_SESSION['user'])) fail(401); echo json_encode(['user' => $_SESSION['user']]); exit; }
     if (empty($_SESSION['user'])) fail(401);
     $user = $_SESSION['user'];
-    $prefix = strtolower($user) . '::';
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $a === 'data') { echo json_encode($load()); exit; }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $a !== 'save') fail(404);
 
@@ -61,8 +65,7 @@ try {
     $up = $pdo->prepare("INSERT INTO hrms_requirements (id, record, ip) VALUES (?, ?::jsonb, ?) ON CONFLICT (id) DO UPDATE SET record = EXCLUDED.record, ip = EXCLUDED.ip, updated_at = now()");
     $del = $pdo->prepare("DELETE FROM hrms_requirements WHERE id = ?");
     foreach ($changes as $id => $rec) {
-        if (strpos((string)$id, $prefix) !== 0) continue;           // only the logged-in user's own rows
-        if (is_array($rec)) $rec['person'] = $user;                 // tag with the login user
+        if (is_array($rec)) $rec['person'] = $user;                 // tag with the last user who changed it (rows are shared by all users)
         if ($rec) $up->execute([$id, json_encode($rec), $ip]); else $del->execute([$id]);
     }
     $pdo->commit();

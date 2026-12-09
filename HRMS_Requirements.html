@@ -161,7 +161,7 @@ function legend(){var l=el("div","legend");[["Need","#12805c"],["Not needed","#d
 function plain(h){var x=el("div");x.innerHTML=h;return x.textContent}
 function status(t,bad){$("st").textContent=t;$("st").className=bad?"err":""}
 var who="";
-function keyOf(n){return n.toLowerCase()+"::"}
+function keyOf(n){return ""}
 var STORE="hrms-req:"+who.toLowerCase();
 function keep(){try{localStorage.setItem(STORE,JSON.stringify(saved));localStorage.setItem(STORE+":pending",JSON.stringify(pending));return true}catch(e){return false}}
 function db(mode,run){return new Promise(function(ok,no){var o=indexedDB.open("hrms-req",1);o.onupgradeneeded=function(){o.result.createObjectStore("h")};o.onerror=function(){no(o.error)};
@@ -244,7 +244,7 @@ function side(){
   item("home","Overview","#4f46e5");
   core.concat(MODS.filter(function(m){return core.indexOf(m)<0})).forEach(function(m){item(m.key,m.label,m.color,done(m))});
 }
-function go(key){view=key;filter="";$("q").value="";var m=MODS.find(function(x){return x.key===key});tab="pts";$("side").classList.remove("open");side();render();window.scrollTo(0,0)}
+function go(key){view=key;filter="";$("q").value="";var m=MODS.find(function(x){return x.key===key});tab="pts";try{history.replaceState(null,"",key==="home"?location.pathname+location.search:"#"+key)}catch(e){}$("side").classList.remove("open");side();render();window.scrollTo(0,0)}
 function home(p){
   p.append(el("h1","","HRMS Requirement Gathering"),el("p","lead","Tell us what you need from the new HR system."));
   var help=el("div","help");help.append(el("b","","How to fill this in"));var ol=el("ol");
@@ -299,7 +299,7 @@ function boot(){
   STORE="hrms-req:"+who.toLowerCase();
   try{saved=JSON.parse(localStorage.getItem(STORE))||{};var pp=localStorage.getItem(STORE+":pending");if(pp)pending=JSON.parse(pp)}catch(e){}
   Object.keys(saved).forEach(function(id){var v=saved[id];if(v.answer===undefined){v.answer=v.selected?"Need":"";v.comment=v.note||""}});
-  $("open").hidden=true;$("dl").hidden=true;$("who").textContent=who+" (log out)";side();render();startServer();
+  $("open").hidden=true;$("dl").hidden=true;$("who").textContent=who+" (log out)";var h=decodeURIComponent(location.hash.slice(1));if(h&&MODS.some(function(x){return x.key===h}))view=h;side();render();startServer();
   window.addEventListener("beforeunload",function(e){if(Object.keys(pending).length)e.preventDefault()});
 }
 if(!SERVER){$("gate").hidden=false;$("namef").hidden=true;$("gmsg").textContent="Open this page through the server (http://hrms.test) to log in."}
